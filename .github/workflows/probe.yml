@@ -1,60 +1,29 @@
+name: Avito connection test
 
-from urllib.request import urlopen
-from urllib.error import HTTPError, URLError
-from html.parser import HTMLParser
-from urllib.parse import urljoin
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
 
-URL = "https://www.avito.ru/all/telefony/mobile-ASgBAgICAUSwwQ2I_Dc"
-BASE = "https://www.avito.ru"
+permissions:
+  contents: read
 
-class Inspector(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.title = False
-        self.title_text = []
-        self.links = []
+jobs:
+  check:
+    runs-on: ubuntu-latest
 
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        if tag == "title":
-            self.title = True
-        if tag == "a":
-            href = attrs.get("href", "")
-            if href and "_" in href and any(c.isdigit() for c in href):
-                self.links.append(urljoin(BASE, href))
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-    def handle_endtag(self, tag):
-        if tag == "title":
-            self.title = False
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          
+      - name: Set up Cloudflare WARP
+        uses: viperadnan-git/setup-warp@v1
 
-    def handle_data(self, data):
-        if self.title:
-            self.title_text.append(data.strip())
-
-try:
-    with urlopen(URL, timeout=20) as response:
-        page = response.read(500_000)
-        html = page.decode("utf-8", errors="replace")
-
-        print(f"HTTP_STATUS={response.status}")
-        print(f"CONTENT_TYPE={response.headers.get('Content-Type')}")
-        print(f"PAGE_SIZE={len(page)}")
-
-        inspector = Inspector()
-        inspector.feed(html)
-
-        print("PAGE_TITLE=" + " ".join(inspector.title_text))
-        print(f"POSSIBLE_LISTING_LINKS={len(inspector.links)}")
-
-        for link in inspector.links[:5]:
-            print("SAMPLE_LINK=" + link)
-
-        for marker in ["captcha", "robot", "объявления", "iphone", "айфон"]:
-            print(f"MARKER_{marker.upper()}={marker in html.lower()}")
-
-except HTTPError as e:
-    print(f"HTTP_STATUS={e.code}")
-except URLError as e:
-    print(f"NETWORK_ERROR={e.reason}")
-except TimeoutError:
-    print("NETWORK_ERROR=timeout")
+      - name: Check Avito connection
+        run: python probe_avito.py
