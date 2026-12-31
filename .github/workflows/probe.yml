@@ -21,9 +21,18 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-          
+
       - name: Set up Cloudflare WARP
         uses: viperadnan-git/setup-warp@v1
+        with:
+          mode: client
+          stack: dual
+          retries: 3
+          configure_docker: false
+
+      - name: Verify WARP is active
+        run: |
+          curl -s https://cloudflare.com/cdn-cgi/trace | tee /dev/stderr | grep -q "warp=on"
 
       - name: Check Avito connection
         run: python probe_avito.py
